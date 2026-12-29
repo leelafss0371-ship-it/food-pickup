@@ -5,7 +5,8 @@ import { Copy, Check, Plus, Sparkles, Tag } from 'lucide-react';
 import HeroCarousel from '@/components/HeroCarousel';
 import MenuSection from '@/components/MenuSection';
 import { Category, FestivalOffer, HeroBanner, MenuItem } from '@/types';
-import { apiFetch, formatUsd, resolveMediaUrl } from '@/lib/api';
+import { apiFetch, formatUsd, getApiUrl, resolveMediaUrl } from '@/lib/api';
+import { DEMO_BANNERS, DEMO_CATEGORIES, DEMO_ITEMS, DEMO_OFFERS } from '@/lib/demoData';
 import { useCart } from '@/context/CartContext';
 
 export default function HomePage() {
@@ -19,7 +20,21 @@ export default function HomePage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    const loadDemoFallback = () => {
+      setCategories(DEMO_CATEGORIES);
+      setItems(DEMO_ITEMS);
+      setSpecials(DEMO_ITEMS.filter((i) => i.isTodaysSpecial));
+      setBanners(DEMO_BANNERS);
+      setOffers(DEMO_OFFERS);
+    };
+
     (async () => {
+      if (!getApiUrl()) {
+        loadDemoFallback();
+        setLoading(false);
+        return;
+      }
+
       try {
         const [menuData, bannerData] = await Promise.all([
           apiFetch<{ categories: Category[]; items: MenuItem[]; todaysSpecials: MenuItem[] }>('/api/menu'),
@@ -30,8 +45,8 @@ export default function HomePage() {
         setSpecials(menuData.todaysSpecials);
         setBanners(bannerData.banners);
         setOffers(bannerData.offers);
-      } catch (err) {
-        console.error('Failed to load storefront:', err);
+      } catch {
+        loadDemoFallback();
       } finally {
         setLoading(false);
       }

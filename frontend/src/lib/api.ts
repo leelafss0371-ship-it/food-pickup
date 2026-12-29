@@ -1,13 +1,28 @@
+function isLocalHost(hostname: string): boolean {
+  return (
+    hostname === 'localhost' ||
+    hostname === '127.0.0.1' ||
+    hostname.startsWith('192.168.') ||
+    hostname.startsWith('10.') ||
+    /^172\.(1[6-9]|2\d|3[0-1])\./.test(hostname) ||
+    hostname.endsWith('.local')
+  );
+}
+
 export function getApiUrl(): string {
   const configured = process.env.NEXT_PUBLIC_API_URL;
   if (typeof window !== 'undefined') {
     const { hostname, protocol } = window.location;
-    if (
-      !configured ||
-      (configured.includes('localhost') && hostname !== 'localhost' && hostname !== '127.0.0.1')
-    ) {
-      return `${protocol}//${hostname}:5000`;
+    if (configured && !configured.includes('localhost')) {
+      return configured;
     }
+    if (isLocalHost(hostname)) {
+      return hostname === 'localhost' || hostname === '127.0.0.1'
+        ? configured || 'http://localhost:5000'
+        : `${protocol}//${hostname}:5000`;
+    }
+    // Public hosted frontend (e.g. Vercel) without a configured backend URL -> demo mode
+    return '';
   }
   return configured || 'http://localhost:5000';
 }

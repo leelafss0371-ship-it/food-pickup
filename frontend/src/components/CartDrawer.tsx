@@ -4,7 +4,8 @@ import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Minus, Plus, ShoppingBag, Tag, Trash2, X } from 'lucide-react';
 import { useCart } from '@/context/CartContext';
-import { apiFetch, formatUsd, resolveMediaUrl } from '@/lib/api';
+import { apiFetch, formatUsd, getApiUrl, resolveMediaUrl } from '@/lib/api';
+import { DEMO_OFFERS } from '@/lib/demoData';
 
 export default function CartDrawer() {
   const router = useRouter();
@@ -31,19 +32,48 @@ export default function CartDrawer() {
 
   const handleApplyPromo = async () => {
     setPromoMsg('');
-    if (!codeInput.trim()) return;
+    const code = codeInput.trim().toUpperCase();
+    if (!code) return;
+
+    const applyDemoPromo = () => {
+      const offer = DEMO_OFFERS.find((o) => o.promoCode === code && o.isActive);
+      if (!offer) {
+        setPromoMsg('Invalid or expired promo code.');
+        return;
+      }
+      if (subtotalCents < offer.minOrderCents) {
+        setPromoMsg(`Minimum order of ${formatUsd(offer.minOrderCents)} required for ${offer.promoCode}.`);
+        return;
+      }
+      const discountCents =
+        offer.discountType === 'percent'
+          ? Math.round((subtotalCents * offer.discountValue) / 100)
+          : Math.min(offer.discountValue, subtotalCents);
+      setPromo(offer.promoCode, discountCents);
+      setPromoMsg(`Applied ${offer.promoCode} (-${formatUsd(discountCents)})`);
+    };
+
+    if (!getApiUrl()) {
+      applyDemoPromo();
+      return;
+    }
+
     try {
       const res = await apiFetch<{ valid: boolean; promoCode: string; discountCents: number; title: string }>(
         '/api/banners/offers/validate',
         {
           method: 'POST',
-          body: JSON.stringify({ promoCode: codeInput.trim(), subtotalCents }),
+          body: JSON.stringify({ promoCode: code, subtotalCents }),
         }
       );
       setPromo(res.promoCode, res.discountCents);
       setPromoMsg(`Applied ${res.promoCode} (-${formatUsd(res.discountCents)})`);
     } catch (err: any) {
-      setPromoMsg(err.message || 'Invalid promo code');
+      if (err?.message?.includes('Failed to fetch')) {
+        applyDemoPromo();
+      } else {
+        setPromoMsg(err.message || 'Invalid promo code');
+      }
     }
   };
 
