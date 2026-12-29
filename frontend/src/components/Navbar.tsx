@@ -7,11 +7,12 @@ import { Bell, MapPin, Menu, ShoppingBag, User, X } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useCart } from '@/context/CartContext';
 import { useNotifications } from '@/context/NotificationContext';
+import { formatUsd } from '@/lib/api';
 
 export default function Navbar() {
   const pathname = usePathname();
   const { user } = useAuth();
-  const { totalCount, openCart } = useCart();
+  const { totalCount, subtotalCents, isOpen, openCart } = useCart();
   const { notifications, unreadCount, markAllRead } = useNotifications();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
@@ -21,6 +22,7 @@ export default function Navbar() {
   }
 
   return (
+    <>
     <header className="sticky top-0 z-40">
       {/* Minimalist Top Ribbon */}
       <div className="bg-[#1D1D1F] text-white/80 text-[11px] py-1.5 px-4 text-center flex items-center justify-center gap-2 tracking-wide">
@@ -150,13 +152,13 @@ export default function Navbar() {
               </Link>
             )}
 
-            {/* Cart Pill */}
+            {/* Cart Pill (Desktop / Tablet only; mobile uses bottom-center floating button & menu item) */}
             <button
               onClick={openCart}
-              className="btn-3d-dark relative inline-flex items-center gap-2 px-4 py-2 rounded-full font-semibold text-xs sm:text-sm"
+              className="btn-3d-dark relative hidden sm:inline-flex items-center gap-2 px-4 py-2 rounded-full font-semibold text-xs sm:text-sm"
             >
               <ShoppingBag className="w-4 h-4 text-amber-400" />
-              <span className="hidden sm:inline">Bag</span>
+              <span>Bag</span>
               {totalCount > 0 && (
                 <span className="bg-amber-400 text-[#0F0F12] text-[11px] font-bold px-1.5 py-0.2 rounded-full min-w-[20px] text-center tabular-nums">
                   {totalCount}
@@ -188,6 +190,24 @@ export default function Navbar() {
           <Link href="/#menu" onClick={() => setMobileOpen(false)} className="block py-2 border-b border-black/[0.05]">
             Full Menu
           </Link>
+          <button
+            type="button"
+            onClick={() => {
+              setMobileOpen(false);
+              openCart();
+            }}
+            className="w-full flex items-center justify-between py-2 border-b border-black/[0.05] text-left"
+          >
+            <span className="inline-flex items-center gap-2">
+              <ShoppingBag className="w-4 h-4 text-amber-600" />
+              Pickup Cart
+            </span>
+            {totalCount > 0 && (
+              <span className="bg-[#1D1D1F] text-white text-xs font-bold px-2 py-0.5 rounded-full tabular-nums">
+                {totalCount}
+              </span>
+            )}
+          </button>
           {user ? (
             <Link href="/profile" onClick={() => setMobileOpen(false)} className="block py-2 font-semibold text-amber-700">
               My Orders &amp; Profile
@@ -200,5 +220,25 @@ export default function Navbar() {
         </div>
       )}
     </header>
+
+    {/* Mobile Fixed Bottom-Center Floating Cart Button (only when cart has items) */}
+    {totalCount > 0 && !isOpen && pathname !== '/checkout' && (
+      <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-40 sm:hidden animate-scale-in">
+        <button
+          onClick={openCart}
+          className="btn-3d-dark inline-flex items-center gap-3 px-5 py-3 rounded-full font-semibold text-sm whitespace-nowrap shadow-[0_16px_40px_rgba(0,0,0,0.32)]"
+        >
+          <ShoppingBag className="w-4 h-4 text-amber-400 shrink-0" />
+          <span>View Cart</span>
+          <span className="bg-amber-400 text-[#0F0F12] text-xs font-bold px-2 py-0.5 rounded-full tabular-nums">
+            {totalCount}
+          </span>
+          <span className="text-xs text-neutral-300 font-medium tabular-nums border-l border-white/20 pl-2.5">
+            {formatUsd(subtotalCents)}
+          </span>
+        </button>
+      </div>
+    )}
+    </>
   );
 }
